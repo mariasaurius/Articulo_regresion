@@ -165,13 +165,13 @@ La Figura~\ref{fig:diagnosticos} reproduce los cuatro gráficos de diagnóstico 
 \end{figure}
 
 \begin{itemize}
-  \item \textbf{(a) Probabilidad normal.} Cada residual se ubica frente al percentil que le correspondería si los residuales vinieran de una distribución normal; si la normalidad se cumple, los puntos quedan cerca de la recta. En la parte central los puntos siguen la recta. En los extremos se separan un poco y forman una S suave: los residuales más grandes en valor absoluto son menos extremos de lo que se esperaría con una normal, es decir, las colas son algo más livianas. La desviación es leve y no hay puntos aislados, así que el supuesto de normalidad es razonable.
+  \item \textbf{(a) Probabilidad normal.} Cada residual se ubica frente al percentil que le correspondería si los residuales vinieran de una distribución normal; si la normalidad se cumple, los puntos quedan cerca de la recta. En la parte central los puntos siguen la recta. En los extremos se separan un poco y forman una S suave: los residuales más grandes en valor absoluto son menos extremos de lo que se esperaría con una normal, es decir, las colas son algo más livianas. La desviación es leve y no hay puntos aislados, así que a simple vista el supuesto de normalidad es razonable; en la Sección~\ref{sec:residuales} se revisa con una prueba formal.
   \item \textbf{(b) Predicha frente a observada.} Cada punto compara la eficiencia que predice el modelo con la que se midió. Si el modelo predice bien, los puntos quedan sobre la diagonal $y = x$. Aquí están muy cerca de ella en todo el rango, de 0.60 a 0.72, sin curvas ni zonas donde el modelo se equivoque de forma sistemática.
   \item \textbf{(c) Residuales internamente estudentizados frente al número de corrida.} Los puntos saltan de arriba abajo alrededor de cero, sin tendencia y sin que la dispersión crezca o se reduzca a lo largo de las corridas. Esto es compatible con errores independientes y de varianza constante. Todos están entre $-2$ y $2$, lejos de los límites de $\pm 3$ (líneas rojas) que usa Design Expert para señalar valores sospechosos.
   \item \textbf{(d) Residuales externamente estudentizados frente al número de corrida.} Las líneas rojas están en $\pm 3.61$. Ese límite es más amplio que $\pm 3$ porque tiene en cuenta que se revisan 80 corridas a la vez: con tantas corridas, alguna podría superar $\pm 3$ solo por azar (es el valor crítico $t$ con 60 grados de libertad y corrección de Bonferroni). Ninguna corrida lo supera, así que no hay observaciones atípicas.
 \end{itemize}
 
-En conjunto, los diagnósticos no muestran problemas con los supuestos del modelo.
+En conjunto, los diagnósticos gráficos no muestran problemas serios con los supuestos del modelo.
 
 \subsection{Superficies de respuesta}
 

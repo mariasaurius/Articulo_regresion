@@ -1,0 +1,201 @@
+% ------------------------------------------------------------
+% 4. Mejoras al modelo (mod_mejoras.R)
+% ------------------------------------------------------------
+
+El modelo de la Sección~\ref{sec:resultados} reproduce el de \citet{Lakdawala2025}, pero deja algunas preguntas abiertas: incluye los 19 términos aunque seis de ellos no son significativos, sus supuestos solo se revisaron con gráficos, no se estudió si alguna corrida pesa demasiado en el ajuste y la condición óptima se reporta sin una medida de su incertidumbre. En esta sección se revisan esos puntos siguiendo los pasos del curso: selección de variables \citep[cap.~9]{Montgomery2005}, adecuación del modelo (cap.~4), balanceo e influencia (cap.~6) y elección de la distribución de la respuesta con modelos GAMLSS \citep{Rigby2005}. Todo el código está en \texttt{mod\_mejoras.R}, y cada resultado indica la sección del script de donde sale.
+
+\subsection{Selección de variables}
+\label{sec:seleccion}
+
+Agregar términos a un modelo siempre reduce la suma de cuadrados de los residuales, aunque el término no tenga ninguna relación real con la respuesta: con más coeficientes, la ecuación se acomoda mejor a los datos que tiene. Pero cada coeficiente se estima con error, y los términos innecesarios agregan ese error a las predicciones. La selección de variables busca un equilibrio entre ajustar bien y usar pocos términos. Dos criterios comunes para medir ese equilibrio son el criterio de información de Akaike (AIC) y el bayesiano (BIC):
+\[
+\text{AIC} = n \ln\!\left(\frac{SC_{Res}}{n}\right) + 2p, \qquad
+\text{BIC} = n \ln\!\left(\frac{SC_{Res}}{n}\right) + p \ln n ,
+\]
+donde $SC_{Res}$ es la suma de cuadrados de los residuales, $n = 80$ el número de corridas y $p$ el número de coeficientes. El primer sumando mide qué tan mal ajusta el modelo y el segundo es un castigo por cada coeficiente; entre varios modelos se prefiere el de menor valor. Como $\ln 80 = 4.38$ es mayor que 2, el BIC castiga más cada término y suele escoger modelos más pequeños.
+
+Para aplicar los criterios se usó eliminación hacia atrás con la función \texttt{step()} de R (sección~3 de \texttt{mod\_mejoras.R}): se parte del modelo completo y en cada paso se quita el término cuya eliminación más reduce el criterio; el proceso se detiene cuando quitar cualquier término lo aumentaría. Con el AIC se eliminaron $AD$, $CE$ y $DE$, y quedó un modelo de 16 coeficientes. Con el BIC se eliminaron además $AE$, $BE$ y $B^2$, y quedó uno de 13. Los seis términos que quitó el BIC son justamente los que no eran significativos al 5\,\% en la Tabla~\ref{tab:coeficientes}.
+
+Para confirmar que los términos eliminados no hacen falta se usó la prueba $F$ parcial, que compara el modelo reducido con el completo. Su hipótesis nula es que los coeficientes de todos los términos eliminados son cero, y su estadístico mide cuánto aumenta la suma de cuadrados de los residuales al quitarlos, comparado con el error del modelo completo:
+\[
+F = \frac{(SC_{Res,\,red} - SC_{Res,\,comp})/r}{CM_{Res,\,comp}}
+  = \frac{(0.0019468 - 0.0017075)/6}{0.0017075/61} = 1.43 ,
+\]
+donde $r = 6$ es el número de términos eliminados. Con 6 y 61 grados de libertad, el valor $p$ es 0.2196, así que no se rechaza la hipótesis nula: los seis términos, en conjunto, no aportan a explicar la eficiencia. Para el modelo del AIC la prueba da $F = 0.16$ con $p = 0.9197$.
+
+\begin{table}[H]
+\centering
+\caption{Comparación del modelo completo con los modelos reducidos. $p$: número de coeficientes; $\hat\sigma$: desviación estándar de los errores. Para AIC y BIC, menor es mejor. Código: sección~3 de \texttt{mod\_mejoras.R}.}
+\label{tab:comparacion}
+\begin{tabular}{lccccrr}
+\toprule
+Modelo & $p$ & $R^2$ ajustado & $R^2$ predicho & $\hat\sigma$ & AIC & BIC \\
+\midrule
+Completo (artículo) & 19 & 0.9532 & 0.9375 & 0.00529 & $-593.35$ & $-545.71$ \\
+Reducido por AIC    & 16 & 0.9551 & 0.9436 & 0.00519 & $-598.71$ & $-558.21$ \\
+Reducido por BIC    & 13 & 0.9515 & 0.9411 & 0.00539 & $-594.86$ & $-561.51$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La Tabla~\ref{tab:comparacion} compara los tres modelos. (Los valores de AIC y BIC que imprime \texttt{step()} difieren de los de la tabla en una constante, que es la misma para todos los modelos y por eso no cambia cuál es menor.) Los dos modelos reducidos tienen un $R^2$ predicho mayor que el completo: al quitar términos innecesarios, el modelo predice mejor las corridas que no usó para ajustarse. Se escogió el modelo del BIC porque es el más sencillo, tiene el BIC más bajo, predice mejor que el completo y todos sus términos son significativos al 5\,\%; la diferencia de $R^2$ predicho con el modelo del AIC es de apenas 0.0025. El modelo elegido es
+\begin{equation}
+\begin{aligned}
+\hat{y} ={}& 0.647185 - 0.021200\,A - 0.004525\,B - 0.010510\,C - 0.009864\,D - 0.011061\,E \\
+& + 0.010264\,A^2 + 0.003314\,C^2 - 0.003719\,AB - 0.001906\,AC - 0.001969\,BC \\
+& + 0.003475\,BD + 0.002540\,CD ,
+\end{aligned}
+\label{eq:elegido}
+\end{equation}
+con los coeficientes y valores $p$ de la Tabla~\ref{tab:coef_elegido}.
+
+\begin{table}[H]
+\centering
+\caption{Coeficientes del modelo elegido~\eqref{eq:elegido}, en variables codificadas. EE: error estándar. Código: sección~3 de \texttt{mod\_mejoras.R}.}
+\label{tab:coef_elegido}
+\begin{tabular}{lrcc@{\hspace{1cm}}lrcc}
+\toprule
+Término & Coeficiente & EE & Valor $p$ & Término & Coeficiente & EE & Valor $p$ \\
+\midrule
+Intercepto & 0.647185    & 0.000904 &            & $C^2$ & 0.003314    & 0.001507 & 0.0313 \\
+$A$        & $-0.021200$ & 0.000852 & $<0.0001$  & $AB$  & $-0.003719$ & 0.000953 & 0.0002 \\
+$B$        & $-0.004525$ & 0.000852 & $<0.0001$  & $AC$  & $-0.001906$ & 0.000953 & 0.0495 \\
+$C$        & $-0.010510$ & 0.000852 & $<0.0001$  & $BC$  & $-0.001969$ & 0.000953 & 0.0427 \\
+$D$        & $-0.009864$ & 0.000603 & $<0.0001$  & $BD$  & 0.003475    & 0.000852 & 0.0001 \\
+$E$        & $-0.011061$ & 0.000603 & $<0.0001$  & $CD$  & 0.002540    & 0.000852 & 0.0040 \\
+$A^2$      & 0.010264    & 0.001507 & $<0.0001$  &       &             &          &        \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los coeficientes de los efectos principales y de las interacciones son idénticos a los del modelo completo (Tabla~\ref{tab:coeficientes}); solo cambian el intercepto y los de $A^2$ y $C^2$. Esto se debe al diseño central compuesto: en la matriz $\mathbf{X}$, las columnas de $A$, $B$, $C$, $D$, $E$ y de sus productos son ortogonales entre sí (sus productos punto valen cero), de modo que quitar una de ellas no cambia la estimación de las demás. Las columnas de los cuadrados, en cambio, solo toman valores 0 y 1, así que comparten información con el intercepto y entre ellas, y al quitar $B^2$ se reacomodan. Los errores estándar cambian un poco porque cambia la estimación de $\sigma$.
+
+\subsection{Residuales del modelo elegido}
+\label{sec:residuales}
+
+La Figura~\ref{fig:residuales} muestra los residuales externamente estudentizados del modelo elegido frente a la eficiencia ajustada y frente a cada variable numérica (sección~4 de \texttt{mod\_mejoras.R}). Como cada variable solo toma tres valores, los puntos se desplazaron un poco a los lados para que no se tapen entre sí. Si el modelo es adecuado, en cada panel los puntos forman una banda horizontal alrededor de cero, sin curvas (que indicarían un término que falta) ni forma de embudo (que indicaría varianza no constante).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{Figs/mej1_residuales.pdf}
+\caption{Residuales externamente estudentizados del modelo elegido frente a la eficiencia ajustada y frente a cada variable numérica. Las líneas rojas están en $\pm 2$. Código: sección~4 de \texttt{mod\_mejoras.R}.}
+\label{fig:residuales}
+\end{figure}
+
+En los cuatro paneles los puntos se reparten alrededor de cero con una dispersión parecida, y todos quedan entre $-1.95$ y $1.97$. En el panel del diámetro, los residuales de los tres niveles están centrados en cero, lo que confirma que quitar $B^2$ no dejó una curvatura sin explicar.
+
+Además de los gráficos se aplicaron dos pruebas formales. La prueba de Shapiro-Wilk tiene como hipótesis nula que los residuales vienen de una distribución normal. Da $W = 0.9611$ con $p = 0.0157$ en el modelo elegido y $W = 0.9564$ con $p = 0.0082$ en el completo, así que al 5\,\% se rechaza la normalidad en ambos. La prueba detecta lo que ya se veía en la Figura~\ref{fig:diagnosticos}(a): las colas de los residuales son más livianas que las de una normal, es decir, hay menos residuales grandes de los que se esperarían. \citet{Montgomery2005} señalan que las desviaciones pequeñas de la normalidad no afectan mucho al modelo y que lo grave son las desviaciones grandes. Aquí la desviación va en la dirección menos preocupante, porque no hay residuales extremos, pero conviene tenerla en cuenta al leer los valores $p$ cercanos a 0.05; en la Sección~\ref{sec:distribucion} se revisa si otra distribución describe mejor los datos.
+
+La prueba de Breusch-Pagan \citep{Zeileis2002} tiene como hipótesis nula que la varianza de los errores es constante; para revisarlo, ajusta una regresión de los residuales al cuadrado sobre las variables del modelo. Da $BP = 17.08$ con 12 grados de libertad y $p = 0.1464$ en el modelo elegido ($BP = 23.40$, 18 grados de libertad, $p = 0.1757$ en el completo), así que no hay evidencia de que la varianza cambie con las condiciones del ensayo.
+
+\subsection{Balanceo e influencia}
+\label{sec:influencia}
+
+No todas las corridas pesan lo mismo en el ajuste. El \emph{balanceo} $h_{ii}$ de una corrida mide qué tan lejos están sus valores de $A$, $B$, $C$, $D$ y $E$ del centro del diseño; es el elemento $i$ de la diagonal de la matriz sombrero $\mathbf{H} = \mathbf{X}(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{X}^\top$ y no depende de la eficiencia observada. Una corrida es \emph{influyente} si al quitarla el modelo cambia mucho, lo que ocurre cuando tiene balanceo alto y además un residual grande. Se usaron cuatro medidas con los límites de \citet[cap.~6]{Montgomery2005}, con $p = 13$ y $n = 80$ (sección~5 de \texttt{mod\_mejoras.R}):
+\begin{itemize}
+  \item \textbf{Balanceo} $h_{ii}$: se considera alto si supera $2p/n = 0.325$.
+  \item \textbf{Distancia de Cook} $D_i$: mide cuánto cambian todas las predicciones al quitar la corrida $i$; se considera influyente si $D_i > 1$.
+  \item \textbf{DFFITS}: mide cuántos errores estándar cambia la predicción de la propia corrida $i$ al quitarla; límite $2\sqrt{p/n} = 0.806$.
+  \item \textbf{DFBETAS}: mide cuántos errores estándar cambia cada coeficiente al quitar la corrida $i$; límite $2/\sqrt{n} = 0.224$.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{Figs/mej2_influencia.pdf}
+\caption{Balanceo (arriba) y distancia de Cook (abajo) de cada corrida del modelo elegido, según el tipo de punto del diseño. Las líneas a trazos marcan los límites $2p/n = 0.325$ y $D_i = 1$. Código: sección~5 de \texttt{mod\_mejoras.R}.}
+\label{fig:influencia}
+\end{figure}
+
+La Figura~\ref{fig:influencia} muestra el balanceo y la distancia de Cook de cada corrida. En un experimento diseñado, el balanceo depende solo del tipo de punto: los 32 puntos factoriales, que están en las esquinas de la región, tienen el mayor ($h_{ii} = 0.272$); los 24 axiales, que están en el centro de las caras, tienen entre 0.103 y 0.150, y los 24 centrales tienen el menor (0.053). Ninguna corrida supera el límite de 0.325. La distancia de Cook más grande es 0.105 (corrida 29), muy lejos de 1, así que ninguna corrida es influyente según este criterio.
+
+El DFFITS supera su límite en seis corridas (10, 29, 38, 50, 59 y 79). Todas son puntos factoriales, con el balanceo más alto del diseño, y sus residuales no son grandes (entre 1.39 y 1.95 en valor absoluto): las señala la medida porque están en las esquinas, no porque sean anómalas. El DFBETAS supera su límite en al menos un coeficiente en 22 corridas, con un máximo de 0.455 (corrida 64). Ese límite es muy exigente cuando se revisan 13 coeficientes en 80 corridas (1040 valores), y ninguno de los cambios es grande. En conjunto, ninguna corrida domina el ajuste.
+
+Las dos corridas corregidas tampoco son influyentes: la corrida 12 es un punto factorial con $D_i = 0.011$ y residual de 0.60, y la corrida 15 es un punto axial con $D_i = 0.021$ y residual de 1.26.
+
+\subsection{Sensibilidad a la corrección de las corridas 12 y 15}
+\label{sec:sensibilidad}
+
+Para medir qué tanto importan las dos correcciones descritas en la Sección~\ref{sec:datos}, se ajustaron de nuevo el modelo completo y el elegido con los valores originales de la tabla de datos (90° en la corrida 12 y 40~mm en la corrida 15; sección~6 de \texttt{mod\_mejoras.R}). La Tabla~\ref{tab:sensibilidad} muestra el resultado.
+
+\begin{table}[H]
+\centering
+\caption{Medidas de ajuste con los datos corregidos y con los originales. Código: sección~6 de \texttt{mod\_mejoras.R}.}
+\label{tab:sensibilidad}
+\begin{tabular}{llccc}
+\toprule
+Modelo & Datos & $R^2$ ajustado & $R^2$ predicho & $\hat\sigma$ \\
+\midrule
+Completo & Corregidos & 0.9532 & 0.9375 & 0.00529 \\
+         & Originales & 0.9089 & 0.8702 & 0.00739 \\
+Elegido  & Corregidos & 0.9515 & 0.9411 & 0.00539 \\
+         & Originales & 0.9097 & 0.8844 & 0.00735 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Con los valores originales, el $R^2$ ajustado baja de 0.95 a 0.91 y la desviación estándar de los errores sube cerca de un 40\,\%. Además, en el modelo elegido $C^2$ y $BC$ dejan de ser significativos ($p = 0.604$ y $p = 0.613$, frente a 0.031 y 0.043 con los datos corregidos), y $AB$ y $BD$, aunque siguen siendo significativos, pasan de $p = 0.0002$ y $p = 0.0001$ a $p = 0.028$ y $p = 0.041$. La razón es que, con los valores sin corregir, la eficiencia de esas dos corridas queda asignada a condiciones en las que no se midió, y el modelo no logra explicarla. Que dos de 80 corridas cambien tanto las conclusiones muestra que las correcciones son necesarias, y los resultados de \citet{Lakdawala2025} solo se reproducen con los datos corregidos.
+
+\subsection{Distribución de la respuesta}
+\label{sec:distribucion}
+
+El modelo de regresión lineal supone que la eficiencia, dadas las variables, sigue una distribución normal, que puede tomar cualquier valor real. La eficiencia, sin embargo, es una proporción entre 0 y 1. Una distribución pensada para ese tipo de variables es la Beta. Los modelos GAMLSS \citep{Rigby2005} permiten ajustar el mismo modelo para la media con distintas distribuciones y, además, modelar la dispersión $\sigma$ en función de las variables. Se compararon tres modelos, todos con la fórmula del modelo elegido~\eqref{eq:elegido} para la media (sección~7 de \texttt{mod\_mejoras.R}):
+\begin{enumerate}
+  \item Normal (\texttt{NO}), que es el mismo modelo de \texttt{lm()}: los dos dan AIC $= -594.86$.
+  \item Beta (\texttt{BE}), con función de enlace logit para la media, de modo que las predicciones siempre quedan entre 0 y 1.
+  \item Beta con la dispersión dependiendo del tipo de rodete y del número de boquillas ($\sigma \sim D + E$).
+\end{enumerate}
+Los modelos se compararon con el criterio de información generalizado (GAIC), que es el AIC cuando el castigo por parámetro es 2 y el BIC cuando es $\ln n$ (Tabla~\ref{tab:gamlss}).
+
+\begin{table}[H]
+\centering
+\caption{Comparación de distribuciones para la eficiencia con GAMLSS. gl: número de parámetros estimados (incluye los de $\sigma$). Código: sección~7 de \texttt{mod\_mejoras.R}.}
+\label{tab:gamlss}
+\begin{tabular}{lcrr}
+\toprule
+Modelo & gl & AIC & BIC \\
+\midrule
+Normal                         & 14 & $-594.86$ & $-561.51$ \\
+Beta                           & 14 & $-592.59$ & $-559.24$ \\
+Beta con $\sigma \sim D + E$   & 16 & $-588.81$ & $-550.70$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La normal tiene el AIC y el BIC más bajos. La Beta no mejora el ajuste y sus predicciones son prácticamente las mismas: la correlación entre la eficiencia observada y la ajustada es 0.9792 con la normal y 0.9786 con la Beta. Esto tiene sentido, porque todas las eficiencias están entre 0.60 y 0.72, lejos de 0 y de 1, y en esa zona la Beta se parece mucho a una normal. En el tercer modelo, los coeficientes de $D$ y $E$ en $\sigma$ no son significativos ($p = 0.641$ y $p = 0.976$): la dispersión de la eficiencia es la misma para los dos rodetes y para una o dos boquillas, lo que coincide con la prueba de Breusch-Pagan.
+
+La Figura~\ref{fig:wormplot} muestra los \emph{worm plots} de la normal y de la Beta. Un worm plot es un gráfico de probabilidad normal ``enderezado'': en lugar de los residuales, muestra cuánto se separa cada residual de su valor teórico, de modo que un modelo adecuado deja los puntos alrededor de la línea horizontal en cero y dentro de las curvas punteadas, que son bandas de confianza del 95\,\%. En los dos modelos todos los puntos quedan dentro de las bandas, pero forman una S: los puntos de la izquierda están por encima de cero y los de la derecha por debajo, que es la forma que producen las colas livianas. Cambiar a la Beta no corrige ese patrón.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{Figs/mej3_wormplot.pdf}
+\caption{Worm plots de los residuales del modelo elegido con distribución normal (izquierda) y Beta (derecha). Las curvas punteadas son bandas de confianza del 95\,\%. Código: sección~7 de \texttt{mod\_mejoras.R}.}
+\label{fig:wormplot}
+\end{figure}
+
+También se probó la distribución exponencial potencia (\texttt{PE}), que tiene un parámetro $\nu$ para el grosor de las colas: con $\nu = 2$ es la normal y con $\nu$ mayor que 2 tiene colas más livianas. Su estimación de $\nu$ fue de cerca de 1.2 millones, que corresponde al caso límite de una distribución uniforme, y R no pudo calcular los errores estándar de ese ajuste. Aunque su AIC es menor ($-625.59$), es un ajuste degenerado que confirma las colas livianas, pero que no tiene sentido práctico, así que no se adoptó. Por todo lo anterior se mantiene la distribución normal.
+
+\subsection{Condición de máxima eficiencia con intervalos}
+\label{sec:optimo_intervalos}
+
+Con el modelo elegido se repitió la búsqueda en la rejilla de la Sección~\ref{sec:resultados} (sección~8 de \texttt{mod\_mejoras.R}). El máximo está en el Turgo con dos boquillas, con 90°, 10~mm y 40~mm, con una eficiencia predicha de 0.7163. En el modelo completo el diámetro óptimo era 10.6~mm; ahora es 10~mm porque, sin el término $B^2$, la eficiencia cambia en línea recta con el diámetro y el máximo queda en un extremo.
+
+Una predicción puntual no dice qué tan precisa es. Para eso se calcularon dos intervalos del 95\,\% con \texttt{predict()}. El \emph{intervalo de confianza} se refiere a la eficiencia media que se obtendría si se repitieran muchas corridas en esas condiciones. El \emph{intervalo de predicción} se refiere a una sola corrida nueva y es más ancho, porque además de la incertidumbre del modelo incluye la variación propia de cada corrida (Tabla~\ref{tab:intervalos}).
+
+\begin{table}[H]
+\centering
+\caption{Eficiencia predicha e intervalos del 95\,\% en el máximo del modelo elegido y en el óptimo reportado por \citet{Lakdawala2025}, ambos con el rodete Turgo y dos boquillas. Código: sección~8 de \texttt{mod\_mejoras.R}.}
+\label{tab:intervalos}
+\small
+\begin{tabular}{lccc}
+\toprule
+Condición & Predicción & Intervalo de confianza & Intervalo de predicción \\
+\midrule
+Máximo del modelo (90°, 10~mm, 40~mm)   & 0.7163 & [0.7107, 0.7220] & [0.7042, 0.7285] \\
+Óptimo del artículo (95°, 14~mm, 40~mm) & 0.6657 & [0.6601, 0.6713] & [0.6536, 0.6778] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los intervalos de confianza no se traslapan: la eficiencia media en el máximo del modelo es mayor que en el óptimo del artículo, con una diferencia de unas cinco centésimas. La corrida 11, hecha en las condiciones del máximo, tuvo una eficiencia de 0.7165, dentro del intervalo de predicción.
+
+El máximo está en el borde de la región del experimento: 90° es el menor ángulo probado, y 10~mm y 40~mm son el menor diámetro y la menor distancia. Eso sugiere que la eficiencia podría seguir aumentando con diámetros o distancias menores, pero el modelo no puede responderlo, porque fuera de la región no hay datos y usarlo allí sería extrapolar: nada garantiza que la superficie cuadrática siga teniendo la misma forma \citep{Montgomery2005}. Para saberlo habría que hacer nuevos ensayos en una región que incluya esos valores.

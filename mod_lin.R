@@ -164,6 +164,44 @@ length(coef(mod))      # 19 coeficientes
 summary(mod)           # coeficientes en unidades codificadas
 round(coef(mod), 6)
 
+# 5.1 Un vistazo a la matriz de diseño X
+# model.matrix() muestra la matriz X que usa lm(): una fila por corrida y
+# una columna por coeficiente (19). Se muestran 4 corridas de ejemplo:
+#   corrida 1:  95°, 12 mm, 50 mm, Pelton, 2 boquillas
+#   corrida 2:  90°, 14 mm, 40 mm, Turgo,  1 boquilla
+#   corrida 5:  punto central, Turgo, 2 boquillas
+#   corrida 11: 90°, 10 mm, 40 mm, Turgo,  2 boquillas
+X <- model.matrix(mod)
+dim(X)                 # 80 filas y 19 columnas
+X[c(1, 2, 5, 11), ]
+
+# 5.2 Lectura de los coeficientes
+b <- coef(mod)
+
+# Ángulo: con B = C = 0 y promediando rodetes y boquillas (D = E = 0),
+# el modelo se reduce a  b0 + bA * A + bAA * A^2.  Se evalúa en
+# A = -1 (90°), A = 0 (92.5°) y A = 1 (95°):
+A_niveles <- c(-1, 0, 1)
+pred_angulo <- b["(Intercept)"] + b["A"] * A_niveles + b["I(A^2)"] * A_niveles^2
+names(pred_angulo) <- c("90", "92.5", "95")
+round(pred_angulo, 6)
+round(-diff(pred_angulo), 6)   # cuánto baja de 90 a 92.5 y de 92.5 a 95
+
+# Tipo de rodete: Pelton es D = +1 y Turgo es D = -1 (resto en el centro)
+round(c(Pelton = b[["(Intercept)"]] + b[["D1"]],
+        Turgo  = b[["(Intercept)"]] - b[["D1"]]), 6)
+round(-2 * b[["D1"]], 6)       # Turgo - Pelton
+
+# Número de boquillas: 1 boquilla es E = +1 y 2 boquillas es E = -1
+round(c(una = b[["(Intercept)"]] + b[["E1"]],
+        dos = b[["(Intercept)"]] - b[["E1"]]), 6)
+round(-2 * b[["E1"]], 6)       # 2 boquillas - 1 boquilla
+
+# Interacción AB: el coeficiente del diámetro cambia con el ángulo,
+# bB + bAB * A (con D = E = 0)
+round(c(a_90 = b[["B"]] + b[["A:B"]] * (-1),
+        a_95 = b[["B"]] + b[["A:B"]] * 1), 6)
+
 
 # -----------------------------------------------------------------
 # 6. ANOVA con sumas de cuadrados tipo III (Tabla 7)
@@ -335,6 +373,15 @@ articulo <- data.frame(
   C          = c(-0.008110, -0.013190, -0.007830, -0.012910)
 )
 cbind(ecuaciones[, 1:2], round(ecuaciones[, 3:6] - articulo[, 2:5], 6))
+
+# Cómo se arma una ecuación a mano: se reemplazan D y E por su valor.
+# Pelton (D = +1) con 1 boquilla (E = +1):
+#   intercepto = b0 + bD + bE + bDE
+#   coef. de B = bB + bBD + bBE
+round(b[["(Intercept)"]] + b[["D1"]] + b[["E1"]] + b[["D1:E1"]], 6)
+round(b[["B"]] + b[["B:D1"]] + b[["B:E1"]], 6)
+# Pelton (D = +1) con 2 boquillas (E = -1): coef. de B = bB + bBD - bBE
+round(b[["B"]] + b[["B:D1"]] - b[["B:E1"]], 6)   # -0.002475
 # Todas las diferencias son 0, excepto B en la ecuación (7): el artículo
 # imprime +0.002475 y el modelo da -0.002475. Es un error de signo del
 # artículo: como el modelo es aditivo, el coeficiente de Pelton con 2
@@ -548,6 +595,7 @@ rejilla <- expand.grid(A = seq(-1, 1, by = 0.1),
 rejilla$D <- factor(rejilla$D, levels(datos$D))
 rejilla$E <- factor(rejilla$E, levels(datos$E))
 rejilla$eficiencia <- predict(mod, newdata = rejilla)
+nrow(rejilla)   # 21 x 21 x 21 x 2 x 2 = 37044 combinaciones evaluadas
 rejilla$angulo    <- 92.5 + 2.5 * rejilla$A
 rejilla$diametro  <- 12 + 2 * rejilla$B
 rejilla$distancia <- 50 + 10 * rejilla$C

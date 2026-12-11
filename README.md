@@ -2,7 +2,7 @@
 
 Proyecto del curso **Análisis de Regresión** (2026-2), Universidad Nacional de Colombia, sede Medellín.
 Docente: Freddy Hernández Barajas.
-Autora: María Paula Ardila Otero.
+Autores: María Paula Ardila Otero y Juan José Espinel Espinel.
 
 ## Objetivo
 
@@ -24,7 +24,8 @@ diseño de la boquilla y del rodete.
 
 Versión actual: introducción, datos, análisis descriptivo y réplica del modelo de regresión de segundo
 orden reportado en el artículo original (ANOVA, medidas de ajuste, ecuaciones, diagnósticos y superficies
-de respuesta).
+de respuesta) y mejoras al modelo (selección de variables, diagnóstico de residuales e influencia, sensibilidad
+a la corrección de los datos, comparación de distribuciones con GAMLSS e intervalos en el punto óptimo).
 
 ## Artículo de referencia
 
@@ -50,7 +51,7 @@ diseño central compuesto (CCD) con cabeza hidráulica constante de 10 m.
 
 **Nota sobre los datos:** `datos.xlsx` tiene los datos tal como fueron publicados. En dos corridas los niveles
 de la Tabla 6 no coinciden con los valores predichos que reportan los mismos autores: en la corrida 12 el ángulo
-corresponde a 95° (no a 90°) y en la corrida 15 la distancia corresponde a 60 mm (no a 40 mm). Los dos scripts
+corresponde a 95° (no a 90°) y en la corrida 15 la distancia corresponde a 60 mm (no a 40 mm). Los scripts
 corrigen esos niveles al leer los datos; con la corrección el diseño queda completo y el modelo reproduce
 exactamente los resultados del artículo.
 
@@ -71,7 +72,16 @@ las medidas de ajuste (Apéndices A2 y A3), las ecuaciones (6) a (9), los gráfi
 las superficies de respuesta y contornos (Figura 10) y la revisión del punto óptimo (Tabla 8). Además de los
 paquetes anteriores usa `car`.
 
-Los dos scripts guardan sus figuras en `Articulo_Revista/Figs`.
+## Mejoras al modelo en R
+
+El script `mod_mejoras.R` sigue los pasos del curso para mejorar el modelo del artículo: selección de
+variables con AIC y BIC y prueba F parcial, residuales del modelo elegido con las pruebas de Shapiro-Wilk y
+Breusch-Pagan, medidas de balanceo e influencia (h_ii, distancia de Cook, DFFITS y DFBETAS), ajuste con los
+datos sin corregir para medir la sensibilidad, comparación de la distribución normal con la Beta mediante
+GAMLSS (con worm plots) e intervalos de confianza y de predicción en el punto de máxima eficiencia. Además de
+`readxl` y `ggplot2` usa `lmtest` y `gamlss`.
+
+Los tres scripts guardan sus figuras en `Articulo_Revista/Figs`.
 
 ## Estructura del repositorio
 
@@ -81,6 +91,7 @@ Articulo_regresion/
 ├── datos.xlsx                    # datos de la Tabla 6 del artículo
 ├── anal_descrip.R                # análisis descriptivo
 ├── mod_lin.R                     # réplica del modelo de regresión
+├── mod_mejoras.R                 # mejoras al modelo
 └── Articulo_Revista/
     ├── articulo.pdf              # artículo compilado
     ├── vista_previa.png          # imagen de la primera página (para este README)
