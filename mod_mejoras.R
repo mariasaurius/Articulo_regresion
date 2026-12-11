@@ -13,8 +13,9 @@
 #   - Revisión de residuales del modelo elegido (capítulo 4)
 #   - Diagnóstico de balanceo e influencia (capítulo 6)
 #   - Sensibilidad a la corrección de las corridas 12 y 15
-#   - Comparación de la distribución normal con la Beta (GAMLSS)
 #   - Intervalos de confianza y de predicción en el punto óptimo
+# La elección de la distribución de la respuesta con modelos GAMLSS
+# está en mod_gamlss.R.
 #
 # Usa la misma preparación de datos de mod_lin.R (secciones 1 a 4).
 # =================================================================
@@ -23,14 +24,13 @@
 # -----------------------------------------------------------------
 # 0. Paquetes
 # -----------------------------------------------------------------
-paquetes <- c("readxl", "ggplot2", "lmtest", "gamlss")
+paquetes <- c("readxl", "ggplot2", "lmtest")
 faltantes <- paquetes[!paquetes %in% rownames(installed.packages())]
 if (length(faltantes) > 0) install.packages(faltantes)
 
 library(readxl)
 library(ggplot2)
 library(lmtest)   # bptest(): prueba de Breusch-Pagan
-library(gamlss)   # modelos GAMLSS (distribución normal y Beta)
 
 theme_set(theme_bw())
 set.seed(2026)
@@ -311,71 +311,7 @@ round(cbind(corregidos = summary(mod_elegido)$coefficients[, 4],
 
 
 # -----------------------------------------------------------------
-# 7. Distribución de la respuesta: normal vs. Beta (GAMLSS)
-# -----------------------------------------------------------------
-# La eficiencia es una proporción: siempre está entre 0 y 1. La
-# distribución Beta (familia BE en gamlss) está hecha para eso. Se
-# comparan tres modelos con la misma fórmula para la media (mu):
-#   m_no:  normal, varianza constante (es el mismo modelo de lm())
-#   m_be:  Beta, dispersión constante
-#   m_be2: Beta, con la dispersión (sigma) dependiendo del rodete y del
-#          número de boquillas: esto es lo que GAMLSS agrega a lm()
-#   m_pe:  potencia exponencial (PE). Tiene un parámetro más, nu, que
-#          controla el grosor de las colas: nu = 2 es la normal, nu > 2
-#          da colas más livianas. Se prueba porque los residuales de la
-#          sección 4 mostraron colas más livianas que la normal.
-formula_mu <- formula(mod_elegido)
-
-m_no  <- gamlss(formula_mu, family = NO(), data = datos, trace = FALSE)
-m_be  <- gamlss(formula_mu, family = BE(), data = datos, trace = FALSE)
-m_be2 <- gamlss(formula_mu, sigma.formula = ~ D + E,
-                family = BE(), data = datos, trace = FALSE)
-m_pe  <- gamlss(formula_mu, family = PE(), data = datos, trace = FALSE)
-
-# Comprobación: la normal de gamlss da el mismo AIC que lm()
-c(AIC_lm = AIC(mod_elegido), AIC_gamlss = AIC(m_no))
-
-# Comparación con el AIC (k = 2) y el BIC (k = log(n)) generalizados
-GAIC(m_no, m_be, m_be2, m_pe, k = 2)
-GAIC(m_no, m_be, m_be2, m_pe, k = log(n))
-
-# Valor estimado de nu en la PE (gamlss lo estima en escala log, por
-# eso se aplica exp()). Si es mayor que 2, las colas son más livianas
-# que las de la normal.
-exp(coef(m_pe, what = "nu"))
-summary(m_pe, what = "nu")
-# Resultado: nu se va a un valor enorme. Cuando nu crece sin límite, la
-# PE se vuelve una distribución uniforme, y R avisa que no puede calcular
-# bien los errores estándar. El AIC más bajo de m_pe sale de ese caso
-# extremo, así que este modelo no se adopta. Lo que sí confirma es que
-# las colas de los errores son más livianas que las de la normal.
-
-# Coeficientes de la dispersión en m_be2: ¿depende del rodete o de las
-# boquillas?
-summary(m_be2, what = "sigma")
-
-# Correlación entre la eficiencia observada y la ajustada en cada modelo
-round(c(normal = cor(datos$eficiencia, fitted(m_no)),
-        beta   = cor(datos$eficiencia, fitted(m_be))), 5)
-
-# Gráficos de gusano (worm plots) de los residuales cuantílicos.
-# Si el modelo está bien, los puntos quedan cerca de la línea horizontal
-# y dentro de las dos curvas punteadas (bandas de confianza del 95 %).
-# wp() no pone título; se agrega con title()
-dibujar_wp <- function() {
-  par(mfrow = c(1, 2), mar = c(4, 4, 2.5, 1))
-  wp(m_no); title("Normal")
-  wp(m_be); title("Beta")
-  par(mfrow = c(1, 1))
-}
-dibujar_wp()                                          # en pantalla
-pdf(file.path(carpeta_figs, "mej3_wormplot.pdf"), width = 8, height = 4)
-dibujar_wp()                                          # en el archivo
-invisible(dev.off())
-
-
-# -----------------------------------------------------------------
-# 8. Punto óptimo con intervalos (capítulo 3)
+# 7. Punto óptimo con intervalos (capítulo 3)
 # -----------------------------------------------------------------
 # Se busca el máximo del modelo elegido en la misma rejilla de
 # mod_lin.R (de -1 a 1 en pasos de 0.1 para A, B y C).
