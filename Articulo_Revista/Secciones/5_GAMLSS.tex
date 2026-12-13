@@ -1,0 +1,245 @@
+% ------------------------------------------------------------
+% 5. Modelos GAMLSS (mod_gamlss.R)
+% ------------------------------------------------------------
+
+El modelo lineal de las secciones anteriores supone que la eficiencia tiene distribución normal con varianza constante. En esta sección se revisa ese supuesto con los modelos GAMLSS descritos en la Sección~\ref{sec:gamlss_metodo}: se busca la distribución que mejor describe la eficiencia, se modelan sus parámetros $\mu$ y $\sigma$ en función de las variables y se compara el resultado con el modelo lineal elegido en la Sección~\ref{sec:seleccion}. El modelo GAMLSS no reemplaza al lineal; los dos se presentan juntos para saber si cambiar la distribución aporta algo. Todo el código está en \texttt{mod\_gamlss.R}.
+
+\subsection{Selección de la distribución de la variable respuesta}
+\label{sec:gamlss}
+
+La Figura~\ref{fig:gam_histograma} muestra el histograma y la densidad empírica de la eficiencia hidráulica (sección~2 de \texttt{mod\_gamlss.R}). La eficiencia solo toma valores entre 0.6025 y 0.7165, tiene una sola moda, una asimetría leve hacia la derecha (coeficiente de asimetría de 0.3803) y una curtosis de 2.6489, algo menor que el valor de 3 de la normal. Al aplicar la prueba de Shapiro-Wilk a la eficiencia, sin tener en cuenta las variables explicativas, se obtiene $W = 0.9834$ con un valor $p$ de 0.3894, así que no hay evidencia para rechazar la normalidad de la variable respuesta.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{Figs/gam1_histograma.pdf}
+\caption{Histograma y densidad empírica de la eficiencia hidráulica. Las marcas sobre el eje horizontal son las 80 corridas. Código: sección~2 de \texttt{mod\_gamlss.R}.}
+\label{fig:gam_histograma}
+\end{figure}
+
+Para escoger la distribución se hizo un análisis marginal con la función \texttt{chooseDist()} (sección~3 de \texttt{mod\_gamlss.R}). Como la eficiencia es una proporción, el soporte natural es el intervalo $(0, 1)$. Sin embargo, todas las eficiencias están lejos de 0 y de 1, de modo que una distribución definida en los reales positivos, o en todos los reales, también puede describirlas sin asignar una probabilidad apreciable a valores imposibles. Por eso, igual que en \citet{Hernandez2021}, se consideraron las distribuciones continuas de \textsf{gamlss} con los tres tipos de soporte: $\mathbb{R}$, $\mathbb{R}^+$ y $(0, 1)$.
+
+De la lista ordenada por GAIC solo interesan las distribuciones en las que el valor esperado de la respuesta es igual al parámetro $\mu$. En las demás, $\mu$ es la moda, la mediana u otra medida, y su ecuación ya no se podría leer como la eficiencia esperada. Como esto depende de la parametrización que usa \textsf{gamlss}, se verificó numéricamente: para cada distribución se calculó $E(Y) = \int y\, f(y)\, dy$ con los parámetros estimados y se comparó con el $\hat\mu$ estimado. La Tabla~\ref{tab:distribuciones} muestra el resultado para las distribuciones de menor GAIC.
+
+\begin{table}[H]
+\centering
+\caption{Valores de GAIC del análisis marginal para las distribuciones consideradas, ordenadas por AIC. Par.: número de parámetros. $\hat\mu$: parámetro $\mu$ estimado. $\hat E(Y)$: valor esperado calculado por integración numérica. Entre la normal y la beta hay otras seis distribuciones de tres o cuatro parámetros (\texttt{SHASHo2}, \texttt{SEP3}, \texttt{BCPEo}, \texttt{BCPE}, \texttt{SEP4} y \texttt{exGAUS}), ninguna con $E(Y) = \mu$. Código: sección~3 de \texttt{mod\_gamlss.R}.}
+\label{tab:distribuciones}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccrrccc}
+\toprule
+Distribución & Familia & Soporte & Par. & AIC & SBC & $\hat\mu$ & $\hat E(Y)$ & ¿$E(Y) = \mu$? \\
+\midrule
+Gamma inversa               & \texttt{IGAMMA} & $\mathbb{R}^+$ & 2 & $-364.94$ & $-360.18$ & 0.6522    & 0.6540 & No \\
+Normal asimétrica tipo 2    & \texttt{SN2}    & $\mathbb{R}$   & 3 & $-364.81$ & $-357.66$ & 0.6424    & 0.6540 & No \\
+\textbf{Gaussiana inversa}  & \texttt{IG}     & $\mathbb{R}^+$ & 2 & $-364.66$ & $-359.90$ & 0.6540    & 0.6540 & \textbf{Sí} \\
+Log-normal                  & \texttt{LOGNO}  & $\mathbb{R}^+$ & 2 & $-364.66$ & $-359.89$ & $-0.4254$ & 0.6540 & No \\
+\textbf{Gamma}              & \texttt{GA}     & $\mathbb{R}^+$ & 2 & $-364.35$ & $-359.58$ & 0.6540    & 0.6540 & \textbf{Sí} \\
+Gamma generalizada          & \texttt{GG}     & $\mathbb{R}^+$ & 3 & $-364.23$ & $-357.08$ & 0.6490    & 0.6540 & No \\
+Box-Cox Cole y Green        & \texttt{BCCG}   & $\mathbb{R}^+$ & 3 & $-364.12$ & $-356.98$ & 0.6521    & 0.6540 & No \\
+Gumbel reversa              & \texttt{RG}     & $\mathbb{R}$   & 2 & $-363.69$ & $-358.92$ & 0.6423    & 0.6546 & No \\
+\textbf{Normal} (referencia)& \texttt{NO}     & $\mathbb{R}$   & 2 & $-363.63$ & $-358.87$ & 0.6540    & 0.6540 & \textbf{Sí} \\
+\textbf{Beta}               & \texttt{BE}     & $(0, 1)$       & 2 & $-362.92$ & $-358.16$ & 0.6540    & 0.6540 & \textbf{Sí} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las cuatro mejores distribuciones que cumplen $E(Y) = \mu$ son, en su orden, la gaussiana inversa, la gamma, la normal y la beta, resaltadas en la tabla. Las cuatro tienen dos parámetros, uno de localización ($\mu$) y uno de escala ($\sigma$), y entre ellas está la normal, que sirve de referencia porque es la distribución del modelo lineal. Sus valores de GAIC son muy parecidos: entre la mejor y la peor de las cuatro hay menos de dos unidades de diferencia, tanto en AIC como en SBC. En la parametrización de \textsf{gamlss} \citep{Stasinopoulos2017}, la varianza de cada una es
+\[
+\text{Normal: } \sigma^2, \qquad
+\text{Gamma: } \sigma^2\mu^2, \qquad
+\text{Gaussiana inversa: } \sigma^2\mu^3, \qquad
+\text{Beta: } \sigma^2\mu(1-\mu),
+\]
+de modo que solo en la normal la varianza no depende de la media.
+
+La Figura~\ref{fig:gam_densidades} muestra el histograma de la eficiencia con la curva de densidad de cada una de las cuatro distribuciones. Las cuatro curvas son casi iguales y reproducen bien la forma del histograma, lo que coincide con la cercanía de sus valores de GAIC: como las eficiencias varían poco alrededor de 0.65, en esa zona las cuatro distribuciones se parecen mucho a una normal.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{Figs/gam2_densidades.pdf}
+\caption{Histograma de la eficiencia hidráulica con la curva de densidad de las distribuciones gaussiana inversa, gamma, normal y beta. En el título de cada panel están los parámetros estimados en el análisis marginal. Código: sección~3 de \texttt{mod\_gamlss.R}.}
+\label{fig:gam_densidades}
+\end{figure}
+
+\subsection{Modelos para $\mu$ y $\sigma$}
+\label{sec:gamlss_modelos}
+
+Con cada una de las cuatro distribuciones se construyó un modelo en el que los dos parámetros pueden depender de las variables (sección~4 de \texttt{mod\_gamlss.R}). El modelo más complejo que se permitió, o modelo saturado, fue
+\begin{equation}
+\begin{aligned}
+y_i &\sim D(\mu_i, \sigma_i), \\
+g_1(\mu_i) &= \beta_0 + \beta_1 A + \beta_2 B + \beta_3 C + \beta_4 D + \beta_5 E + \beta_{11} A^2 + \beta_{22} B^2 + \beta_{33} C^2 + \text{int. dobles}, \\
+g_2(\sigma_i) &= \gamma_0 + \gamma_1 A + \gamma_2 B + \gamma_3 C + \gamma_4 D + \gamma_5 E,
+\end{aligned}
+\label{eq:saturado}
+\end{equation}
+donde $D$ representa cada una de las cuatro distribuciones. Para $\mu$ el alcance es el modelo de segundo orden de la ecuación~\eqref{eq:modelo2}, y para $\sigma$ son los cinco efectos principales. Las funciones de enlace son las que usa \textsf{gamlss} por defecto: identidad para $\mu$ y logaritmo para $\sigma$ en la normal; logaritmo para los dos parámetros en la gamma y en la gaussiana inversa, y logit para los dos en la beta.
+
+La selección de variables se hizo con la función \texttt{stepGAICAll.A()}, que empieza con un modelo sin variables, agrega términos a $\mu$ mientras el GAIC disminuya, hace lo mismo con $\sigma$ y al final revisa si sobra algún término de $\mu$. Como criterio se usó el SBC ($k = \ln 80$), que es el mismo con el que se eligió el modelo lineal en la Sección~\ref{sec:seleccion}. La Tabla~\ref{tab:modelos_gamlss} resume los cuatro modelos finales.
+
+\begin{table}[H]
+\centering
+\caption{Modelos finales luego del proceso de selección de variables. Los términos de $\mu$ se indican con respecto a los 12 términos del modelo lineal elegido~\eqref{eq:elegido}. El número 1 en la columna de $\sigma$ significa que no entró ninguna variable. gl: número de parámetros estimados. $\rho$: correlación entre la eficiencia observada y la estimada. Código: sección~4 de \texttt{mod\_gamlss.R}.}
+\label{tab:modelos_gamlss}
+\small
+\begin{tabular}{cllccrrcc}
+\toprule
+Modelo & Distribución & Términos en $\mu$ & $\sigma$ & gl & AIC & SBC & Pseudo $R^2$ & $\rho$ \\
+\midrule
+M1 & Gaussiana inversa & Los 12 de~\eqref{eq:elegido}           & 1 & 14 & $-595.36$ & $-562.01$ & 0.9586 & 0.9796 \\
+M2 & Gamma             & Los 12 de~\eqref{eq:elegido}           & 1 & 14 & $-595.78$ & $-562.43$ & 0.9589 & 0.9796 \\
+M3 & Normal            & Los 12 de~\eqref{eq:elegido}           & 1 & 14 & $-594.86$ & $-561.51$ & 0.9588 & 0.9792 \\
+M4 & Beta              & Los de~\eqref{eq:elegido} sin $AC$ ni $BC$ & 1 & 12 & $-589.10$ & $-560.52$ & 0.9539 & 0.9765 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+De la tabla se destacan tres resultados. El primero es que, con las cuatro distribuciones, la selección llega prácticamente a los mismos términos para $\mu$: los cinco efectos principales, $A^2$, $C^2$ y las interacciones $AB$, $AC$, $BC$, $BD$ y $CD$, que son exactamente los del modelo lineal elegido; solo la beta deja por fuera $AC$ y $BC$. El segundo es que en ningún modelo entró alguna variable en $\sigma$: la dispersión de la eficiencia no cambia con el ángulo, el diámetro, la distancia, el rodete ni el número de boquillas. Para confirmarlo se ajustó el modelo normal con los cinco efectos principales en $\sigma$; ninguno fue significativo (valores $p$ entre 0.346 y 0.895) y el SBC empeoró de $-561.51$ a $-541.59$. Esto coincide con la prueba de Breusch-Pagan de la Sección~\ref{sec:residuales}. El tercero es que el modelo M3 es el mismo modelo lineal de la ecuación~\eqref{eq:elegido}: tiene los mismos coeficientes y el mismo AIC que da \texttt{lm()}.
+
+Los cuatro modelos tienen medidas de desempeño muy parecidas. El de menor GAIC es el M2, con respuesta gamma, pero su ventaja sobre el normal es de apenas 0.93 unidades, y las correlaciones y los pseudo $R^2$ coinciden hasta el tercer decimal.
+
+\subsection{Análisis de residuales}
+\label{sec:gamlss_residuales}
+
+La Figura~\ref{fig:gam_wormplots} muestra los diagramas de gusano de los residuales RQR de los cuatro modelos (sección~5 de \texttt{mod\_gamlss.R}). En los cuatro, todos los puntos quedan dentro de las bandas de confianza, lo que indica un ajuste aceptable. Los cuatro tienen además la misma forma: los puntos de la izquierda están por encima de cero y los de la derecha por debajo. Ese patrón aparece cuando las colas de los residuales son más livianas que las de una normal, es decir, cuando hay menos residuales grandes de los que se esperarían, y es el mismo que se había visto en el modelo lineal.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{Figs/gam3_wormplots.pdf}
+\caption{Diagramas de gusano (\emph{worm plots}) de los residuales RQR de los modelos M1 a M4 de la Tabla~\ref{tab:modelos_gamlss}. Las curvas a trazos son bandas de confianza del 95\,\%. Código: sección~5 de \texttt{mod\_gamlss.R}.}
+\label{fig:gam_wormplots}
+\end{figure}
+
+Además se aplicaron dos pruebas de normalidad a los residuales RQR (Tabla~\ref{tab:rqr}). La prueba de Kolmogorov-Smirnov, que es la que usan \citet{Hernandez2021}, no rechaza la normalidad en ningún modelo. La de Shapiro-Wilk, que es más sensible a la forma de las colas, sí la rechaza al 5\,\% en los cuatro.
+
+\begin{table}[H]
+\centering
+\caption{Valores $p$ de las pruebas de normalidad de los residuales RQR de cada modelo. Código: sección~5 de \texttt{mod\_gamlss.R}.}
+\label{tab:rqr}
+\begin{tabular}{clcc}
+\toprule
+Modelo & Distribución & Shapiro-Wilk & Kolmogorov-Smirnov \\
+\midrule
+M1 & Gaussiana inversa & 0.0087 & 0.3464 \\
+M2 & Gamma             & 0.0086 & 0.4179 \\
+M3 & Normal            & 0.0082 & 0.4301 \\
+M4 & Beta              & 0.0267 & 0.4285 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La Figura~\ref{fig:gam_residuales} muestra, para el modelo M2, el gráfico cuantil-cuantil de los residuales y los residuales frente a la eficiencia estimada. En el gráfico cuantil-cuantil los puntos siguen la recta en términos generales, pero se aplanan en los dos extremos (las colas livianas) y dan un pequeño salto alrededor de cero, porque hay pocos residuales muy cercanos a cero. En el panel de la derecha los residuales se reparten alrededor de cero con una dispersión parecida en todo el rango de la eficiencia estimada, sin forma de embudo ni curvas, y todos están entre $-1.72$ y $2.10$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{Figs/gam4_residuales.pdf}
+\caption{Residuales RQR del modelo M2 (gamma): gráfico cuantil-cuantil (izquierda) y residuales frente a la eficiencia estimada (derecha). Las líneas rojas están en $\pm 2$. Código: sección~5 de \texttt{mod\_gamlss.R}.}
+\label{fig:gam_residuales}
+\end{figure}
+
+En conjunto, los supuestos de varianza bien modelada y de ausencia de valores atípicos se mantienen, y el de normalidad de los residuales se cumple solo de forma aproximada: los diagramas de gusano y la prueba de Kolmogorov-Smirnov son compatibles con la normalidad, pero la prueba de Shapiro-Wilk detecta que las colas son más livianas. Lo importante para este trabajo es que el resultado es el mismo con las cuatro distribuciones: cambiar la distribución de la respuesta no corrige esa desviación. Como va en la dirección menos grave (no hay residuales extremos), no invalida los modelos, pero conviene leer con cautela los valores $p$ cercanos a 0.05.
+
+\subsection{Modelo final}
+\label{sec:gamlss_final}
+
+Siguiendo el criterio de los artículos guía, se tomó como modelo GAMLSS final el de menor GAIC, que es el M2, con respuesta gamma. La Tabla~\ref{tab:efectos_gamma} presenta sus efectos estimados (sección~6 de \texttt{mod\_gamlss.R}).
+
+\begin{table}[H]
+\centering
+\caption{Efectos estimados, error estándar, valor $t$ y valor $p$ del modelo M2, en variables codificadas. Código: sección~6 de \texttt{mod\_gamlss.R}.}
+\label{tab:efectos_gamma}
+\begin{tabular}{lrrrr}
+\toprule
+\multicolumn{5}{c}{Efectos estimados en la modelación de $\log(\mu)$} \\
+\midrule
+Término & Estimación & Error estándar & Valor $t$ & Valor $p$ \\
+\midrule
+Intercepto & $-0.435373$ & 0.001259 & $-345.87$ & $<0.0001$ \\
+$A$        & $-0.032183$ & 0.001187 & $-27.12$  & $<0.0001$ \\
+$B$        & $-0.006985$ & 0.001187 & $-5.88$   & $<0.0001$ \\
+$C$        & $-0.016019$ & 0.001187 & $-13.50$  & $<0.0001$ \\
+$D$        & $-0.015033$ & 0.000839 & $-17.92$  & $<0.0001$ \\
+$E$        & $-0.016892$ & 0.000839 & $-20.13$  & $<0.0001$ \\
+$A^2$      & 0.015207    & 0.002096 & 7.26      & $<0.0001$ \\
+$C^2$      & 0.004848    & 0.002096 & 2.31      & 0.0239 \\
+$AB$       & $-0.005827$ & 0.001327 & $-4.39$   & $<0.0001$ \\
+$AC$       & $-0.003383$ & 0.001327 & $-2.55$   & 0.0131 \\
+$BC$       & $-0.003119$ & 0.001327 & $-2.35$   & 0.0218 \\
+$BD$       & 0.005222    & 0.001187 & 4.40      & $<0.0001$ \\
+$CD$       & 0.003655    & 0.001187 & 3.08      & 0.0030 \\
+\midrule
+\multicolumn{5}{c}{Efectos estimados en la modelación de $\log(\sigma)$} \\
+\midrule
+Intercepto & $-4.8922$   & 0.0791   & $-61.88$  & $<0.0001$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Con la información de la tabla, el modelo ajustado se puede escribir así:
+\begin{align}
+\log(\hat\mu) ={}& -0.4354 - 0.0322\,A - 0.0070\,B - 0.0160\,C - 0.0150\,D - 0.0169\,E + 0.0152\,A^2 + 0.0048\,C^2 \nonumber \\
+& - 0.0058\,AB - 0.0034\,AC - 0.0031\,BC + 0.0052\,BD + 0.0037\,CD, \label{eq:gamma_mu} \\
+\log(\hat\sigma) ={}& -4.8922. \label{eq:gamma_sigma}
+\end{align}
+En la parametrización de la distribución gamma usada, la media es $E(Y) = \mu$ y la varianza es $Var(Y) = \sigma^2\mu^2$. Al deshacer los logaritmos se obtiene $\hat\sigma = e^{-4.8922} = 0.0075$, y la media y la varianza estimadas de la eficiencia son
+\begin{align}
+\hat{E}(Y) &= \hat\mu = \exp\!\big(-0.4354 - 0.0322\,A - 0.0070\,B - \cdots + 0.0037\,CD\big), \label{eq:gamma_media} \\
+\widehat{Var}(Y) &= \hat\sigma^2\hat\mu^2 = (0.0075\,\hat\mu)^2. \label{eq:gamma_var}
+\end{align}
+
+Como el enlace de $\mu$ es el logaritmo, los efectos son multiplicativos: $e^{\beta}$ es el factor por el que se multiplica la eficiencia esperada cuando la variable aumenta una unidad codificada. Con las demás variables en el centro del diseño, el modelo indica lo siguiente:
+\begin{itemize}
+  \item \textbf{Ángulo.} Pasar de 92.5° a 90° aumenta la eficiencia esperada en 4.85\,\%, mientras que pasar de 92.5° a 95° la reduce en 1.68\,\%. La diferencia entre los dos pasos se debe al término $A^2$: la eficiencia cae rápido al alejarse de 90° y luego se estabiliza.
+  \item \textbf{Rodete.} La eficiencia esperada del Turgo es 3.05\,\% mayor que la del Pelton.
+  \item \textbf{Número de boquillas.} Con dos boquillas la eficiencia esperada es 3.44\,\% mayor que con una.
+  \item \textbf{Diámetro y distancia.} Los coeficientes de $B$ y $C$ son negativos: la eficiencia esperada disminuye al aumentar el diámetro de la boquilla o su distancia al rodete. Las interacciones $BD$ y $CD$, de signo positivo, indican que esa disminución es menor en el Pelton que en el Turgo.
+\end{itemize}
+Estos cambios son relativos a la eficiencia esperada, no puntos de eficiencia: un aumento de 3.05\,\% sobre una eficiencia de 0.65 equivale a cerca de 0.02.
+
+Según la expresión~\eqref{eq:gamma_var}, la desviación estándar de la eficiencia es $0.0075\,\hat\mu$, así que crece con la media, pero muy poco: va de 0.0045 en la corrida de menor eficiencia estimada a 0.0054 en la de mayor. El modelo normal estima una sola desviación estándar para todas las corridas, de 0.0049, que queda en medio de esos dos valores.
+
+\subsection{Comparación con el modelo lineal}
+\label{sec:gamlss_comparacion}
+
+La Tabla~\ref{tab:lm_vs_gamlss} compara el modelo lineal elegido en la Sección~\ref{sec:seleccion} con el modelo GAMLSS final (secciones~7 y~8 de \texttt{mod\_gamlss.R}). Para que las pruebas de normalidad sean comparables, en el modelo lineal se usaron los residuales RQR del modelo M3, que es el mismo modelo; por eso el valor $p$ de Shapiro-Wilk no coincide con el de la Sección~\ref{sec:residuales}, donde la prueba se aplicó a los residuales externamente estudentizados.
+
+\begin{table}[H]
+\centering
+\caption{Comparación del modelo lineal elegido~\eqref{eq:elegido} con el modelo GAMLSS final (M2, gamma). ECM: error cuadrático medio, $\frac{1}{n}\sum (y_i - \hat{y}_i)^2$. Las dos últimas filas son la eficiencia esperada en el rodete Turgo con dos boquillas. Código: secciones~7 y~8 de \texttt{mod\_gamlss.R}.}
+\label{tab:lm_vs_gamlss}
+\begin{tabular}{lcc}
+\toprule
+Medida & Modelo lineal & GAMLSS gamma \\
+\midrule
+Coeficientes en $\mu$                              & 13 & 13 \\
+Variables en $\sigma$                              & Ninguna & Ninguna \\
+AIC                                                & $-594.86$ & $-595.78$ \\
+SBC (BIC)                                          & $-561.51$ & $-562.43$ \\
+Correlación $\rho$                                 & 0.9792 & 0.9796 \\
+ECM ($\times 10^{-5}$)                             & 2.434 & 2.386 \\
+Shapiro-Wilk de los residuales (valor $p$)         & 0.0082 & 0.0086 \\
+Kolmogorov-Smirnov de los residuales (valor $p$)   & 0.4301 & 0.4179 \\
+Eficiencia esperada en 90°, 10~mm y 40~mm          & 0.7163 & 0.7177 \\
+Eficiencia esperada en 95°, 14~mm y 40~mm          & 0.6657 & 0.6654 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los dos modelos son prácticamente equivalentes. Tienen los mismos términos, sus criterios de información difieren en menos de una unidad, sus residuales se comportan igual y, en las 80 corridas, la mayor diferencia entre las eficiencias que estiman es de 0.0014. La regla habitual es que una diferencia de GAIC menor que dos unidades no basta para preferir un modelo sobre otro, así que la ventaja del modelo gamma no es concluyente.
+
+Cada modelo aporta algo distinto. El modelo gamma respeta que la eficiencia es positiva, da efectos que se interpretan como cambios porcentuales y permite que la varianza dependa de la media. El modelo lineal tiene coeficientes que se leen directamente en unidades de eficiencia, es el que usan \citet{Lakdawala2025} y cuenta con las herramientas del curso que se aplicaron en la Sección~\ref{sec:mejoras}: prueba $F$ parcial, medidas de influencia e intervalos de confianza y de predicción. Como los datos no muestran una ventaja clara del modelo GAMLSS, la conclusión es que \emph{el modelo lineal es suficiente} para estos datos, y el análisis GAMLSS sirve para respaldarlo: ni otra distribución ni una dispersión variable mejoran el ajuste.
+
+\subsection{Condición de máxima eficiencia}
+\label{sec:gamlss_maximo}
+
+Con la expresión~\eqref{eq:gamma_media} se repitió la búsqueda en la rejilla de la Sección~\ref{sec:resultados} para encontrar la combinación que maximiza la eficiencia esperada (sección~8 de \texttt{mod\_gamlss.R}). El máximo está en el rodete Turgo con dos boquillas, con 90°, 10~mm y 40~mm, y vale 0.7177, con una desviación estándar estimada de 0.0054. Es la misma condición que se encontró con el modelo lineal elegido (0.7163), y los modelos M1, M3 y M4 también ubican el máximo en ese punto, con eficiencias esperadas de 0.7178, 0.7163 y 0.7182. En la condición que reportan \citet{Lakdawala2025} como óptima (95°, 14~mm y 40~mm), el modelo gamma estima una eficiencia de 0.6654.
+
+La Figura~\ref{fig:gam_contornos} muestra los contornos de $\hat{E}(Y)$ en función del ángulo y del diámetro, con la distancia fija en 40~mm. En los cuatro paneles la eficiencia esperada aumenta hacia 90°, y el punto azul del panel del Turgo con dos boquillas marca el máximo. Como ese punto está en una esquina de la región del experimento, aplica la misma advertencia de la Sección~\ref{sec:optimo_intervalos}: el modelo no permite saber si la eficiencia seguiría aumentando con diámetros o distancias menores.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{Figs/gam5_contornos.pdf}
+\caption{Contornos del valor esperado de la eficiencia $\hat{E}(Y)$ con el modelo M2 (gamma), según el ángulo y el diámetro de la boquilla, con la distancia en 40~mm, para cada tipo de rodete (columnas) y número de boquillas (filas). El punto azul marca el máximo, $\hat{E}(Y) = 0.7177$. Código: sección~8 de \texttt{mod\_gamlss.R}.}
+\label{fig:gam_contornos}
+\end{figure}

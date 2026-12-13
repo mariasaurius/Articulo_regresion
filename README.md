@@ -24,8 +24,9 @@ diseño de la boquilla y del rodete.
 
 Versión actual: introducción, datos, análisis descriptivo y réplica del modelo de regresión de segundo
 orden reportado en el artículo original (ANOVA, medidas de ajuste, ecuaciones, diagnósticos y superficies
-de respuesta) y mejoras al modelo (selección de variables, diagnóstico de residuales e influencia, sensibilidad
-a la corrección de los datos, comparación de distribuciones con GAMLSS e intervalos en el punto óptimo).
+de respuesta), mejoras al modelo (selección de variables, diagnóstico de residuales e influencia, sensibilidad
+a la corrección de los datos e intervalos en el punto óptimo), modelos GAMLSS (selección de la distribución,
+modelación de μ y σ, residuales y comparación con el modelo lineal) y conclusiones.
 
 ## Artículo de referencia
 
@@ -77,11 +78,18 @@ paquetes anteriores usa `car`.
 El script `mod_mejoras.R` sigue los pasos del curso para mejorar el modelo del artículo: selección de
 variables con AIC y BIC y prueba F parcial, residuales del modelo elegido con las pruebas de Shapiro-Wilk y
 Breusch-Pagan, medidas de balanceo e influencia (h_ii, distancia de Cook, DFFITS y DFBETAS), ajuste con los
-datos sin corregir para medir la sensibilidad, comparación de la distribución normal con la Beta mediante
-GAMLSS (con worm plots) e intervalos de confianza y de predicción en el punto de máxima eficiencia. Además de
-`readxl` y `ggplot2` usa `lmtest` y `gamlss`.
+datos sin corregir para medir la sensibilidad e intervalos de confianza y de predicción en el punto de máxima
+eficiencia. Además de `readxl` y `ggplot2` usa `lmtest`.
 
-Los tres scripts guardan sus figuras en `Articulo_Revista/Figs`.
+## Modelos GAMLSS en R
+
+El script `mod_gamlss.R` sigue el procedimiento de los artículos guía del curso: histograma de la eficiencia,
+búsqueda de la distribución con `chooseDist()` (conservando las cuatro mejores con E(Y) = μ: gaussiana inversa,
+gamma, normal y beta), modelación de μ y σ con selección de variables (`stepGAICAll.A()`), worm plots y pruebas
+de normalidad de los residuales, modelo final con respuesta gamma, comparación con el modelo lineal y condición
+de máxima eficiencia. Además de `readxl` y `ggplot2` usa `gamlss`.
+
+Los cuatro scripts guardan sus figuras en `Articulo_Revista/Figs`.
 
 ## Estructura del repositorio
 
@@ -92,6 +100,7 @@ Articulo_regresion/
 ├── anal_descrip.R                # análisis descriptivo
 ├── mod_lin.R                     # réplica del modelo de regresión
 ├── mod_mejoras.R                 # mejoras al modelo
+├── mod_gamlss.R                  # modelos GAMLSS
 └── Articulo_Revista/
     ├── articulo.pdf              # artículo compilado
     ├── vista_previa.png          # imagen de la primera página (para este README)
